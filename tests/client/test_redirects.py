@@ -257,6 +257,62 @@ def test_sync_too_many_redirects():
         )
 
 
+def test_per_request_max_redirects():
+    client = httpx.Client(transport=httpx.MockTransport(redirects))
+    url = "https://example.org/multiple_redirects?count=3"
+
+    # A per-request override lower than the redirect count raises...
+    with pytest.raises(httpx.TooManyRedirects):
+        client.request("GET", url, follow_redirects=True, max_redirects=2)
+
+    # ...while an override equal to the redirect count succeeds.
+    response = client.request("GET", url, follow_redirects=True, max_redirects=3)
+    assert response.status_code == httpx.codes.OK
+    assert len(response.history) == 3
+
+    # The override does not modify the client-level setting.
+    assert client.max_redirects == 20
+
+
+def test_per_request_max_redirects_overrides_client_default():
+    client = httpx.Client(transport=httpx.MockTransport(redirects), max_redirects=1)
+    url = "https://example.org/multiple_redirects?count=3"
+
+    with pytest.raises(httpx.TooManyRedirects):
+        client.get(url, follow_redirects=True)
+
+    response = client.request("GET", url, follow_redirects=True, max_redirects=5)
+    assert response.status_code == httpx.codes.OK
+
+    with client.stream("GET", url, follow_redirects=True, max_redirects=5) as r:
+        assert r.status_code == httpx.codes.OK
+
+    request = client.build_request("GET", url)
+    response = client.send(request, follow_redirects=True, max_redirects=5)
+    assert response.status_code == httpx.codes.OK
+
+
+@pytest.mark.anyio
+async def test_async_per_request_max_redirects():
+    transport = httpx.MockTransport(redirects)
+    async with httpx.AsyncClient(transport=transport, max_redirects=1) as client:
+        url = "https://example.org/multiple_redirects?count=3"
+
+        with pytest.raises(httpx.TooManyRedirects):
+            await client.request("GET", url, follow_redirects=True)
+
+        response = await client.request(
+            "GET", url, follow_redirects=True, max_redirects=3
+        )
+        assert response.status_code == httpx.codes.OK
+        assert len(response.history) == 3
+
+        async with client.stream(
+            "GET", url, follow_redirects=True, max_redirects=3
+        ) as r:
+            assert r.status_code == httpx.codes.OK
+
+
 def test_redirect_loop():
     client = httpx.Client(transport=httpx.MockTransport(redirects))
     with pytest.raises(httpx.TooManyRedirects):

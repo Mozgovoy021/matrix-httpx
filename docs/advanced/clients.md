@@ -123,6 +123,14 @@ URL('https://example.com?client_id=client1&request_id=request1')
 b'alice:ecila123'
 ```
 
+The same applies to `max_redirects`, which can be overridden for a single call to `client.request()`, `client.stream()` or `client.send()`:
+
+```pycon
+>>> with httpx.Client(follow_redirects=True, max_redirects=20) as client:
+...     r = client.request('GET', 'https://example.com', max_redirects=5)
+...
+```
+
 If you need finer-grained control on the merging of client-level and request-level parameters, see [Request instances](#request-instances).
 
 ## Other Client-only configuration options

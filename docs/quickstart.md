@@ -448,6 +448,10 @@ The `history` property of the response can be used to inspect any followed redir
 It contains a list of any redirect responses that were followed, in the order
 in which they were made.
 
+When following redirects, a `Client` raises `httpx.TooManyRedirects` after
+`max_redirects` responses (20 by default). You can set this on the client, or
+override it for a single call with `client.request(..., max_redirects=5)`.
+
 ## Timeouts
 
 HTTPX defaults to including reasonable timeouts for all network operations,

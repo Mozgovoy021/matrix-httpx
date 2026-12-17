@@ -782,6 +782,7 @@ class Client(BaseClient):
         cookies: CookieTypes | None = None,
         auth: AuthTypes | UseClientDefault | None = USE_CLIENT_DEFAULT,
         follow_redirects: bool | UseClientDefault = USE_CLIENT_DEFAULT,
+        max_redirects: int | UseClientDefault = USE_CLIENT_DEFAULT,
         timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT,
         extensions: RequestExtensions | None = None,
     ) -> Response:
@@ -822,7 +823,12 @@ class Client(BaseClient):
             timeout=timeout,
             extensions=extensions,
         )
-        return self.send(request, auth=auth, follow_redirects=follow_redirects)
+        return self.send(
+            request,
+            auth=auth,
+            follow_redirects=follow_redirects,
+            max_redirects=max_redirects,
+        )
 
     @contextmanager
     def stream(
@@ -883,6 +889,7 @@ class Client(BaseClient):
         stream: bool = False,
         auth: AuthTypes | UseClientDefault | None = USE_CLIENT_DEFAULT,
         follow_redirects: bool | UseClientDefault = USE_CLIENT_DEFAULT,
+        max_redirects: int | UseClientDefault = USE_CLIENT_DEFAULT,
     ) -> Response:
         """
         Send a request.
@@ -906,6 +913,11 @@ class Client(BaseClient):
             if isinstance(follow_redirects, UseClientDefault)
             else follow_redirects
         )
+        max_redirects = (
+            self.max_redirects
+            if isinstance(max_redirects, UseClientDefault)
+            else max_redirects
+        )
 
         self._set_timeout(request)
 
@@ -915,6 +927,7 @@ class Client(BaseClient):
             request,
             auth=auth,
             follow_redirects=follow_redirects,
+            max_redirects=max_redirects,
             history=[],
         )
         try:
@@ -932,6 +945,7 @@ class Client(BaseClient):
         request: Request,
         auth: Auth,
         follow_redirects: bool,
+        max_redirects: int,
         history: list[Response],
     ) -> Response:
         auth_flow = auth.sync_auth_flow(request)
@@ -942,6 +956,7 @@ class Client(BaseClient):
                 response = self._send_handling_redirects(
                     request,
                     follow_redirects=follow_redirects,
+                    max_redirects=max_redirects,
                     history=history,
                 )
                 try:
@@ -965,10 +980,11 @@ class Client(BaseClient):
         self,
         request: Request,
         follow_redirects: bool,
+        max_redirects: int,
         history: list[Response],
     ) -> Response:
         while True:
-            if len(history) > self.max_redirects:
+            if len(history) > max_redirects:
                 raise TooManyRedirects(
                     "Exceeded maximum allowed redirects.", request=request
                 )
@@ -1496,6 +1512,7 @@ class AsyncClient(BaseClient):
         cookies: CookieTypes | None = None,
         auth: AuthTypes | UseClientDefault | None = USE_CLIENT_DEFAULT,
         follow_redirects: bool | UseClientDefault = USE_CLIENT_DEFAULT,
+        max_redirects: int | UseClientDefault = USE_CLIENT_DEFAULT,
         timeout: TimeoutTypes | UseClientDefault = USE_CLIENT_DEFAULT,
         extensions: RequestExtensions | None = None,
     ) -> Response:
@@ -1537,7 +1554,12 @@ class AsyncClient(BaseClient):
             timeout=timeout,
             extensions=extensions,
         )
-        return await self.send(request, auth=auth, follow_redirects=follow_redirects)
+        return await self.send(
+            request,
+            auth=auth,
+            follow_redirects=follow_redirects,
+            max_redirects=max_redirects,
+        )
 
     @asynccontextmanager
     async def stream(
@@ -1598,6 +1620,7 @@ class AsyncClient(BaseClient):
         stream: bool = False,
         auth: AuthTypes | UseClientDefault | None = USE_CLIENT_DEFAULT,
         follow_redirects: bool | UseClientDefault = USE_CLIENT_DEFAULT,
+        max_redirects: int | UseClientDefault = USE_CLIENT_DEFAULT,
     ) -> Response:
         """
         Send a request.
@@ -1621,6 +1644,11 @@ class AsyncClient(BaseClient):
             if isinstance(follow_redirects, UseClientDefault)
             else follow_redirects
         )
+        max_redirects = (
+            self.max_redirects
+            if isinstance(max_redirects, UseClientDefault)
+            else max_redirects
+        )
 
         self._set_timeout(request)
 
@@ -1630,6 +1658,7 @@ class AsyncClient(BaseClient):
             request,
             auth=auth,
             follow_redirects=follow_redirects,
+            max_redirects=max_redirects,
             history=[],
         )
         try:
@@ -1647,6 +1676,7 @@ class AsyncClient(BaseClient):
         request: Request,
         auth: Auth,
         follow_redirects: bool,
+        max_redirects: int,
         history: list[Response],
     ) -> Response:
         auth_flow = auth.async_auth_flow(request)
@@ -1657,6 +1687,7 @@ class AsyncClient(BaseClient):
                 response = await self._send_handling_redirects(
                     request,
                     follow_redirects=follow_redirects,
+                    max_redirects=max_redirects,
                     history=history,
                 )
                 try:
@@ -1680,10 +1711,11 @@ class AsyncClient(BaseClient):
         self,
         request: Request,
         follow_redirects: bool,
+        max_redirects: int,
         history: list[Response],
     ) -> Response:
         while True:
-            if len(history) > self.max_redirects:
+            if len(history) > max_redirects:
                 raise TooManyRedirects(
                     "Exceeded maximum allowed redirects.", request=request
                 )

@@ -257,6 +257,46 @@ def test_sync_too_many_redirects():
         )
 
 
+def test_sync_per_request_max_redirects():
+    client = httpx.Client(transport=httpx.MockTransport(redirects), max_redirects=1)
+    url = "https://example.org/multiple_redirects?count=3"
+
+    # The client-level limit applies by default.
+    with pytest.raises(httpx.TooManyRedirects):
+        client.request("GET", url, follow_redirects=True)
+
+    # A per-request value overrides the client-level one, in both directions.
+    response = client.request("GET", url, follow_redirects=True, max_redirects=3)
+    assert response.url == "https://example.org/multiple_redirects"
+    assert len(response.history) == 3
+
+    with pytest.raises(httpx.TooManyRedirects):
+        client.request("GET", url, follow_redirects=True, max_redirects=2)
+
+    # The override is per-request only.
+    assert client.max_redirects == 1
+
+
+@pytest.mark.anyio
+async def test_async_per_request_max_redirects():
+    transport = httpx.MockTransport(redirects)
+    async with httpx.AsyncClient(transport=transport, max_redirects=1) as client:
+        url = "https://example.org/multiple_redirects?count=3"
+
+        with pytest.raises(httpx.TooManyRedirects):
+            await client.request("GET", url, follow_redirects=True)
+
+        response = await client.request(
+            "GET", url, follow_redirects=True, max_redirects=3
+        )
+        assert len(response.history) == 3
+
+        with pytest.raises(httpx.TooManyRedirects):
+            await client.request("GET", url, follow_redirects=True, max_redirects=2)
+
+        assert client.max_redirects == 1
+
+
 def test_redirect_loop():
     client = httpx.Client(transport=httpx.MockTransport(redirects))
     with pytest.raises(httpx.TooManyRedirects):

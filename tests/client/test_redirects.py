@@ -445,3 +445,65 @@ async def test_async_invalid_redirect():
             await client.get(
                 "http://example.org/invalid_redirect", follow_redirects=True
             )
+
+
+def test_sync_per_request_max_redirects():
+    client = httpx.Client(transport=httpx.MockTransport(redirects), max_redirects=1)
+    # Per-request override raises the limit above the client default.
+    response = client.request(
+        "GET",
+        "https://example.org/multiple_redirects?count=3",
+        follow_redirects=True,
+        max_redirects=3,
+    )
+    assert response.status_code == httpx.codes.OK
+    assert len(response.history) == 3
+
+    # Per-request override lowers the limit below the client default.
+    client = httpx.Client(transport=httpx.MockTransport(redirects))
+    with pytest.raises(httpx.TooManyRedirects):
+        client.request(
+            "GET",
+            "https://example.org/multiple_redirects?count=3",
+            follow_redirects=True,
+            max_redirects=2,
+        )
+
+    # The client-level default is left unchanged.
+    assert client.max_redirects == httpx._config.DEFAULT_MAX_REDIRECTS
+
+
+def test_sync_per_request_max_redirects_stream():
+    client = httpx.Client(transport=httpx.MockTransport(redirects))
+    with pytest.raises(httpx.TooManyRedirects):
+        with client.stream(
+            "GET",
+            "https://example.org/multiple_redirects?count=2",
+            follow_redirects=True,
+            max_redirects=1,
+        ):
+            pass  # pragma: no cover
+
+
+@pytest.mark.anyio
+async def test_async_per_request_max_redirects():
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(redirects), max_redirects=1
+    ) as client:
+        response = await client.request(
+            "GET",
+            "https://example.org/multiple_redirects?count=3",
+            follow_redirects=True,
+            max_redirects=3,
+        )
+        assert response.status_code == httpx.codes.OK
+        assert len(response.history) == 3
+
+        with pytest.raises(httpx.TooManyRedirects):
+            async with client.stream(
+                "GET",
+                "https://example.org/multiple_redirects?count=2",
+                follow_redirects=True,
+                max_redirects=0,
+            ):
+                pass  # pragma: no cover
